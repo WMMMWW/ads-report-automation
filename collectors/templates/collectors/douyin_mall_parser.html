@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>抖音商城订单解析</title>
+  <style>
+    :root { --ink:#172033; --muted:#667085; --line:#d9e2ec; --brand:#145c6b; --wash:#f4f7fb; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--wash); color:var(--ink); font:14px/1.5 "Microsoft YaHei", Arial, sans-serif; }
+    main { max-width:1180px; margin:0 auto; padding:30px 24px 52px; }
+    h1 { margin:0; font-size:25px; }
+    h2 { margin:0 0 14px; font-size:18px; }
+    .sub, .hint { color:var(--muted); }
+    .panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:20px; margin-top:18px; }
+    .product-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+    .product-card { display:grid; gap:10px; align-content:start; }
+    label { display:grid; gap:7px; color:#42526b; font-weight:600; }
+    textarea, input { width:100%; border:1px solid #c7d1df; border-radius:5px; padding:9px 10px; color:var(--ink); font:13px/1.45 Consolas, "Microsoft YaHei", monospace; background:#fff; }
+    textarea { min-height:210px; resize:vertical; }
+    input { height:38px; font-family:inherit; }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+    .skip-stores { margin:16px 0 0; padding:12px 14px; border:1px solid var(--line); border-radius:6px; }
+    .skip-stores legend { padding:0 6px; color:#42526b; font-weight:600; }
+    .skip-store-grid { display:flex; flex-wrap:wrap; gap:10px 18px; }
+    .check-label { display:flex; grid-template-columns:none; align-items:center; gap:7px; font-weight:500; }
+    .check-label input { width:16px; height:16px; margin:0; }
+    button { border:0; min-height:40px; padding:0 16px; border-radius:5px; background:var(--brand); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+    button.secondary { background:#42526b; }
+    button.warn { background:#9a3412; }
+    .message, .error { margin-top:18px; border-radius:6px; padding:12px 14px; }
+    .message { border:1px solid #bbf7d0; background:#f0fdf4; color:#166534; }
+    .error { border:1px solid #f5b5b5; background:#fff3f3; color:#a51f1f; }
+    .checks { width:100%; border-collapse:collapse; margin-top:10px; }
+    th, td { border:1px solid var(--line); padding:8px 9px; text-align:left; vertical-align:top; }
+    th { background:#eef5f8; }
+    .ok { color:#137333; font-weight:600; }
+    .skip { color:#9a6700; font-weight:600; }
+    .bad { color:#b42318; font-weight:600; }
+    .same { background:#f0fdf4; }
+    .diff { background:#fff7ed; }
+    .number { text-align:right; white-space:nowrap; }
+    code { word-break:break-all; }
+    nav { margin-top:18px; }
+    a { color:#1769e0; text-decoration:none; }
+    @media (max-width:800px) { main { padding:22px 14px; } .product-grid { grid-template-columns:1fr; } .actions button { width:100%; } .checks { display:block; overflow:auto; white-space:nowrap; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>抖音商城订单解析</h1>
+    <p class="sub">读取桌面“表”文件夹中的四个店铺 ZIP，按商品 ID 汇总，并与巨量千川日报对比。</p>
+
+    <section class="panel">
+      <h2>商品 ID 配置</h2>
+      <p class="hint">每行一个商品 ID。商品 ID 变化后先在这里修改并保存，解析时会按产品汇总订单数、订单金额、退货数和退货金额。</p>
+      <form method="post">
+        <div class="product-grid">
+          {% for product in products %}
+            <div class="product-card">
+            <label>{{ product.name }} 商品 ID
+              <textarea name="ids_{{ product.name }}">{{ product.ids_text }}</textarea>
+            </label>
+            <label>{{ product.name }} 投放人映射
+              <textarea name="owners_{{ product.name }}" placeholder="商品ID=投放人">{{ product.owners_text }}</textarea>
+            </label>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="actions">
+          <button type="submit" name="action" value="save_product_ids">保存商品 ID</button>
+        </div>
+      </form>
+      <p class="hint">配置文件：<code>{{ config_path }}</code></p>
+    </section>
+
+    <section class="panel">
+      <h2>解压、解析与飞书对比</h2>
+      <form method="post">
+        <label>统计日期
+          <input type="date" name="target_day" value="{{ target_day }}">
+        </label>
+        <fieldset class="skip-stores">
+          <legend>本次跳过店铺（可选）</legend>
+          <div class="skip-store-grid">
+            {% for store in skip_store_options %}
+              <label class="check-label">
+                <input type="checkbox" name="skip_stores" value="{{ store }}" {% if store in skip_stores %}checked{% endif %}>
+                <span>{{ store }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          <p class="hint">只对本次解析生效，不会修改默认店铺配置。今天普安没有导出数据时，勾选“普安医药专营店”即可。</p>
+        </fieldset>
+        <p class="hint">默认是昨天。压缩包和解压码必须是当天生成，CSV 内的支付完成时间也必须包含统计日期。</p>
+        <div class="actions">
+          <button class="secondary" type="submit" name="action" value="parse_preview">解压解析并预览</button>
+          <button class="warn" type="submit" name="action" value="parse_sync">解压解析、对比并写入飞书</button>
+        </div>
+      </form>
+    </section>
+
+    {% if message %}<div class="message">{{ message }}</div>{% endif %}
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+    {% if result %}
+      <section class="panel">
+        <h2>源文件检查</h2>
+        <table class="checks">
+          <thead><tr><th>店铺</th><th>压缩包</th><th>统计日期</th><th>状态</th></tr></thead>
+          <tbody>
+            {% for item in result.checks %}
+              <tr>
+                <td>{{ item.store }}</td><td><code>{{ item.zip_name }}</code></td><td>{{ item.target_day }}</td>
+                <td class="{% if item.skipped %}skip{% elif item.ok %}ok{% else %}bad{% endif %}">
+                  {% if item.skipped %}已跳过：{{ item.skip_reason }}{% elif item.ok %}通过{% else %}{{ item.errors|join:"、" }}{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="hint">源文件订单行：{{ result.source_rows }}，已匹配商品 ID：{{ result.matched_rows }}。</p>
+        {% if result.unmatched_ids %}<p class="bad">未匹配商品 ID：{{ result.unmatched_ids|join:", " }}</p>{% endif %}
+        <p class="hint">已保留解压文件：</p>
+        <ul class="hint">
+          {% for path in result.extracted_files %}<li><code>{{ path }}</code></li>{% endfor %}
+        </ul>
+        <p class="hint">明细汇总文件：<code>{{ result.detail_workbook }}</code></p>
+      </section>
+
+      <section class="panel">
+        <h2>千川订单明细</h2>
+        <table class="checks">
+          <thead><tr><th>商品 ID</th><th>投放人</th><th>产品</th><th>订单数</th><th>订单金额</th><th>退货数</th><th>退货金额</th><th>退货率</th></tr></thead>
+          <tbody>
+            {% for item in result.details %}
+              <tr>
+                <td><code>{{ item.product_id }}</code></td>
+                <td>{{ item.owner }}</td>
+                <td>{{ item.product }}</td>
+                <td class="number">{{ item.orders|floatformat:"0" }}</td>
+                <td class="number">{{ item.gmv|floatformat:"2" }}</td>
+                <td class="number">{{ item.refund_count|floatformat:"0" }}</td>
+                <td class="number">{{ item.refund_gmv|floatformat:"2" }}</td>
+                <td class="number">{{ item.refund_rate|floatformat:"2" }}%</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="8">统计日期没有命中已配置商品 ID 的订单。</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>与巨量千川日报对比</h2>
+        <table class="checks">
+          <thead><tr><th>产品</th><th>巨量行</th><th>指标</th><th>抖音商城解析</th><th>巨量原值</th><th>差异</th></tr></thead>
+          <tbody>
+            {% for item in result.feishu.comparison %}
+              <tr class="{% if item.same %}same{% else %}diff{% endif %}">
+                <td rowspan="4">{{ item.product }}</td><td rowspan="4">{{ item.row }}</td>
+                <td>订单数</td><td class="number">{{ item.douyin.orders|floatformat:"0" }}</td><td class="number">{{ item.oceanengine.orders|floatformat:"0" }}</td><td class="number">{{ item.differences.orders|floatformat:"0" }}</td>
+              </tr>
+              <tr class="{% if item.same %}same{% else %}diff{% endif %}"><td>前端 GMV</td><td class="number">{{ item.douyin.gmv }}</td><td class="number">{{ item.oceanengine.gmv }}</td><td class="number">{{ item.differences.gmv }}</td></tr>
+              <tr class="{% if item.same %}same{% else %}diff{% endif %}"><td>当日退货数</td><td class="number">{{ item.douyin.refund_count|floatformat:"0" }}</td><td class="number">{{ item.oceanengine.refund_count|floatformat:"0" }}</td><td class="number">{{ item.differences.refund_count|floatformat:"0" }}</td></tr>
+              <tr class="{% if item.same %}same{% else %}diff{% endif %}"><td>当日退货 GMV</td><td class="number">{{ item.douyin.refund_gmv }}</td><td class="number">{{ item.oceanengine.refund_gmv }}</td><td class="number">{{ item.differences.refund_gmv }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="hint">绿色表示四项一致，橙色表示至少一项有差异。写入操作只更新订单数、前端 GMV、当日退货数、当日退货 GMV，不修改公式列。</p>
+      </section>
+    {% endif %}
+
+    <nav><a href="/reports/douyin-mall-files/">返回抖音商城获取文件</a> · <a href="/reports/oceanengine/">巨量引擎日报</a></nav>
+  </main>
+</body>
+</html>

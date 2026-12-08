@@ -1,0 +1,50 @@
+# Python and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local configuration, credentials, tokens and databases
+.env
+.env.*
+!.env.example
+db.sqlite3
+feishu_local.json
+feishu_user_token.json
+yipintemian_token.json
+tencent_ads_api_state.json
+login_state_*.json
+login_state_*.txt
+*_token.json
+
+# Browser sessions, exports and captured runtime data
+jzt_exports/
+jzt_sessions/
+pw_group_d_runs/
+captured_api/
+.workbuddy/
+
+# Local IDE / operating system metadata
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local reports, evidence and scratch artifacts (not source fixtures)
+*.log
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.xlsx
+*.xls
+*.csv
+*.zip
+*.7z
+_debug_*
+debug_*
+failed_*
+date_panel_*
+tmp-*
+last_xinquxian_query.html

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>腾讯广告账号日报</title>
+  <style>
+    :root { --ink:#172033; --muted:#667085; --line:#d9e2ec; --brand:#1769e0; --surface:#fff; --wash:#f4f7fb; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--wash); color:var(--ink); font:14px/1.5 "Microsoft YaHei", Arial, sans-serif; }
+    main { max-width:1240px; margin:0 auto; padding:34px 28px 56px; }
+    h1 { margin:0; font-size:25px; font-weight:650; }
+    .sub { margin:5px 0 24px; color:var(--muted); }
+    .panel { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:22px; }
+    form { display:grid; grid-template-columns:minmax(250px, 1fr) auto; align-items:end; gap:16px; }
+    label { display:grid; gap:7px; color:#42526b; font-weight:600; }
+    textarea { width:100%; min-height:74px; resize:vertical; border:1px solid #c7d1df; border-radius:5px; padding:9px 10px; color:var(--ink); font:inherit; background:white; }
+    button { border:0; min-width:104px; height:40px; padding:0 18px; border-radius:5px; background:var(--brand); color:white; font:inherit; font-weight:600; cursor:pointer; }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+    .actions form { display:block; }
+    .secondary-btn { background:#42526b; }
+    .sync-btn { background:#15803d; }
+    .hint { margin:16px 0 0; color:var(--muted); font-size:13px; }
+    .message { margin-top:20px; border:1px solid #bbf7d0; background:#f0fdf4; color:#166534; border-radius:6px; padding:12px 14px; }
+    .error { margin-top:20px; border:1px solid #f5b5b5; background:#fff3f3; color:#a51f1f; border-radius:6px; padding:12px 14px; }
+    .result { margin-top:24px; overflow:auto; }
+    .result-head { display:flex; justify-content:space-between; align-items:baseline; margin:0 0 10px; }
+    .result h2 { margin:0; font-size:18px; }
+    table { width:100%; border-collapse:collapse; background:white; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+    th, td { padding:12px 14px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+    th { background:#f8fafc; color:#56657a; font-weight:600; }
+    th:first-child, td:first-child { text-align:left; }
+    tr:last-child td { border-bottom:0; }
+    .secondary { color:var(--muted); font-size:12px; }
+    .validation { margin:12px 0; border-radius:6px; padding:11px 13px; font-size:13px; }
+    .validation.ok { color:#166534; background:#f0fdf4; border:1px solid #bbf7d0; }
+    .validation.warn { color:#9a3412; background:#fff7ed; border:1px solid #fed7aa; }
+    .validation.error { color:#a51f1f; background:#fff3f3; border:1px solid #f5b5b5; }
+    @media (max-width:780px) { main { padding:22px 14px; } form { grid-template-columns:1fr; } button { width:100%; } .panel { padding:16px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>腾讯广告账号日报</h1>
+    <p class="sub">使用 pytest Chrome 登录态 · 标签筛选 · 过滤无数据 · 转化回传口径</p>
+    <section class="panel">
+      <form method="post">
+        <input type="hidden" name="action" value="query_tencent">
+        <label>标签（每行一个）<textarea name="tags">{{ tags_text }}</textarea></label>
+        <button type="submit">查询腾讯数据</button>
+      </form>
+      <form method="post">
+        <input type="hidden" name="action" value="query_tencent_skip_rongfa">
+        <input type="hidden" name="tags" value="{{ tags_text }}">
+        <button class="secondary-btn" type="submit">查询腾讯数据（跳过荣发）</button>
+      </form>
+      <div class="actions">
+        <form method="post">
+          <input type="hidden" name="action" value="relogin_tencent_ads">
+          <input type="hidden" name="tags" value="{{ tags_text }}">
+          <button class="secondary-btn" type="submit">重新登录腾讯广告</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="relogin_yixikeji_xinquxian">
+          <input type="hidden" name="tags" value="{{ tags_text }}">
+          <button class="secondary-btn" type="submit">重新登录聚好麦（新曲线）</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="relogin_jzt_xinquxian">
+          <input type="hidden" name="tags" value="{{ tags_text }}">
+          <button class="secondary-btn" type="submit">重新登录京准通（新曲线JDS）</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="relogin_jzt_rongfa">
+          <input type="hidden" name="tags" value="{{ tags_text }}">
+          <button class="secondary-btn" type="submit">重新登录京准通（荣发_养血3JDS）</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="relogin_jzt_rongfa_finance">
+          <input type="hidden" name="tags" value="{{ tags_text }}">
+          <button class="secondary-btn" type="submit">重新登录京准通（荣发_养血1）</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="{% if skip_rongfa_jds %}sync_feishu_skip_rongfa{% else %}sync_feishu{% endif %}">
+          <input type="hidden" name="tags" value="{{ tags_text }}">
+          <button class="sync-btn" type="submit">{% if skip_rongfa_jds %}同步到飞书（跳过荣发）{% else %}同步到飞书{% endif %}</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="query_sync_rongfa">
+          <button class="sync-btn" type="submit">查询并同步荣发数据</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="query_sync_rongfa_finance">
+          <button class="sync-btn" type="submit">查询并同步荣发金额数据</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="query_xinquxian">
+          <input type="hidden" name="tags" value="{{ tags_text }}">
+          <button class="sync-btn" type="submit">查询新曲线数据</button>
+        </form>
+      </div>
+      <p class="hint">“查询腾讯数据”会查询今天和昨天的普通腾讯日报及 CID 数据；“查询并同步荣发数据”会查询荣发日报和京准通 JDS 订单；“查询并同步荣发金额数据”只读取荣发_养血1财务流水并更新飞书 N 列充值金额、P 列赠款赔付，不改动 O 列账户余额公式及其他日报数据；“查询新曲线数据”会查询腾讯花费、自动导出并解析京准通 JDS 订单，以及导出解析聚好麦订单。京准通重登录按钮分别保存各自的独立登录态；如出现验证码，请在打开的浏览器中完成。</p>
+      <p class="hint"><a href="/reports/oceanengine/">巨量引擎日报</a> · <a href="/reports/douyin-mall-files/">抖音商城获取文件</a> · <a href="/config/report-tags/">管理默认标签</a></p>
+    </section>
+    {% if login_message %}<div class="message">{{ login_message }}</div>{% endif %}
+    {% if query_note %}<div class="message">{{ query_note }}</div>{% endif %}
+    {% if sync_message %}
+      <div class="message">
+        {{ sync_message }}
+        {% if sync_result %}
+          模式：{{ sync_result.mode }}。
+          {% for item in sync_result.results %}
+            {{ item.doc }}{% if item.rows %} 行 {{ item.rows|join:", " }}{% endif %}{% if not forloop.last %}；{% endif %}
+          {% endfor %}
+          {% for item in sync_result.errors %}
+            {{ item.scope }}失败：{{ item.error }}{% if not forloop.last %}；{% endif %}
+          {% endfor %}
+          {% if rongfa_jzt_result.source_file %}<br>荣发京准通源文件：{{ rongfa_jzt_result.source_file }}{% endif %}
+          {% for item in rongfa_jzt_result.finance.applied %}<br>荣发资金 {{ item.date }}：充值 {{ item.recharge }} 元，赠款赔付 {{ item.grant_compensation }} 元{% endfor %}
+          {% for item in sync_result.rongfa_finance.applied %}<br>荣发资金 {{ item.date }}：充值 {{ item.recharge }} 元，赠款赔付 {{ item.grant_compensation }} 元{% endfor %}
+        {% endif %}
+      </div>
+    {% endif %}
+    {% if export_message %}
+      <div class="message">
+        {{ export_message }}
+        {% for item in export_results %}
+          {{ item.doc }}：{{ item.output_path }}{% if item.hidden_rows_deleted %}，删除隐藏行 {{ item.hidden_rows_deleted }} 行{% endif %}{% if not forloop.last %}；{% endif %}
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if bot_message %}
+      <div class="message">
+        {{ bot_message }}
+        {% for item in bot_results %}
+          {{ item.name }}：已发送{% if item.webhook_status %}（HTTP {{ item.webhook_status }}）{% endif %}{% if item.note %}，{{ item.note }}{% endif %}{% if not forloop.last %}；{% endif %}
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    {% if xinquxian_message %}<div class="message">{{ xinquxian_message }}</div>{% endif %}
+    {% if xinquxian_jds_message %}<div class="message">{{ xinquxian_jds_message }}</div>{% endif %}
+    {% if xinquxian_jds_result %}
+      <section class="result">
+        <div class="result-head"><h2>新曲线 JDS 核对</h2><span class="secondary">花费来自 Pivot；订单、GMV及退款来自京准通自动导出</span></div>
+        <p class="hint">文件：<code>{{ xinquxian_jds_result.source_file }}</code>；源数据 {{ xinquxian_jds_result.source_rows }} 行；分段：{{ xinquxian_jds_result.section_title }}</p>
+        <table>
+          <thead><tr><th>日期</th><th>工作表</th><th>行</th><th>CSV总订单</th><th>飞书总订单</th><th>总订单差异</th><th>CSV支付订单</th><th>飞书支付订单</th><th>支付订单差异</th><th>CSV支付GMV</th><th>飞书支付GMV</th><th>GMV差异</th><th>CSV退款</th><th>CSV退款金额</th><th>Pivot花费</th><th>飞书花费</th><th>花费差异</th><th>结果</th></tr></thead>
+          <tbody>
+          {% for item in xinquxian_jds_result.comparisons %}
+            <tr><td>{{ item.date }}</td><td>{{ item.sheet_title }}</td><td>{{ item.row }}</td><td>{{ item.csv_orders }}</td><td>{{ item.feishu_orders }}</td><td>{{ item.orders_difference }}</td><td>{{ item.csv_paid_orders }}</td><td>{{ item.feishu_paid_orders }}</td><td>{{ item.paid_orders_difference }}</td><td>{{ item.csv_gmv }}</td><td>{{ item.feishu_gmv }}</td><td>{{ item.gmv_difference }}</td><td>{{ item.csv_refund_orders }}</td><td>{{ item.csv_refund_gmv }}</td><td>{{ item.pivot_spend }}</td><td>{{ item.feishu_spend }}</td><td>{{ item.spend_difference }}</td><td>{{ item.status }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    {% endif %}
+    {% if xinquxian_report %}
+      <section class="result">
+        <div class="result-head"><h2>新曲线接口结果</h2><span class="secondary">腾讯花费与订单结果已进入对应同步流程</span></div>
+        <table>
+          <thead><tr><th>日期</th><th>搜索标签</th><th>账户数</th><th>接口花费</th><th>订单</th><th>GMV</th></tr></thead>
+          <tbody>
+          {% for daily in xinquxian_report %}
+            {% for item in daily.reports %}
+              <tr><td>{{ daily.date }}</td><td>{{ item.name }}</td><td>{{ item.account_count }}</td><td>{{ item.cost|floatformat:2 }}</td><td>{{ item.orders|floatformat:0 }}</td><td>{{ item.gmv|floatformat:2 }}</td></tr>
+            {% endfor %}
+          {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    {% endif %}
+    {% if xinquxian_result.comparisons %}
+      <section class="result">
+        <div class="result-head"><h2>新曲线飞书花费核对</h2><span class="secondary">同步时写入账户消耗 D 列</span></div>
+        <table>
+          <thead><tr><th>日期</th><th>分段</th><th>工作表</th><th>行</th><th>接口花费</th><th>飞书账户消耗</th><th>差额</th><th>结果</th></tr></thead>
+          <tbody>
+          {% for item in xinquxian_result.comparisons %}
+            <tr><td>{{ item.date }}</td><td>{{ item.section_title }}</td><td>{{ item.sheet_title }}</td><td>{{ item.row }}</td><td>{{ item.api_cost }}</td><td>{{ item.feishu_cost }}</td><td>{{ item.difference }}</td><td>{{ item.status }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    {% endif %}
+    {% if xinquxian_result.juhuomai %}
+      <section class="result">
+        <div class="result-head"><h2>新曲线聚好麦订单核对</h2><span class="secondary">F/G/K/O/P 分别写总订单、支付订单、支付金额、退款订单、退款金额</span></div>
+        {% if xinquxian_result.juhuomai.error %}<div class="validation error">{{ xinquxian_result.juhuomai.error }}</div>{% endif %}
+        <table>
+          <thead><tr><th>日期</th><th>分段</th><th>工作表</th><th>行</th><th>聚好麦总订单</th><th>聚好麦支付订单</th><th>聚好麦支付GMV</th><th>聚好麦取消订单</th><th>聚好麦取消金额</th><th>腾讯接口订单</th><th>腾讯接口GMV</th><th>订单差异</th><th>GMV差异</th><th>结果</th></tr></thead>
+          <tbody>
+          {% for item in xinquxian_result.juhuomai.comparisons %}
+            <tr><td>{{ item.date }}</td><td>{{ item.section_title }}</td><td>{{ item.sheet_title }}</td><td>{{ item.row }}</td><td>{{ item.juhuomai.total_orders }}</td><td>{{ item.juhuomai.orders }}</td><td>{{ item.juhuomai.gmv }}</td><td>{{ item.juhuomai.refund_orders }}</td><td>{{ item.juhuomai.refund_gmv }}</td><td>{{ item.tencent.orders }}</td><td>{{ item.tencent.gmv }}</td><td>{{ item.differences.orders }}</td><td>{{ item.differences.gmv }}</td><td>{{ item.status }}{% if item.written %}，已写入{% endif %}</td></tr>
+          {% empty %}
+            <tr><td colspan="14">没有可展示的聚好麦核对结果。</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% if xinquxian_result.juhuomai.output_path %}<p class="hint">聚好麦汇总文件：<code>{{ xinquxian_result.juhuomai.output_path }}</code>；源行 {{ xinquxian_result.juhuomai.source_rows }}，去重后 {{ xinquxian_result.juhuomai.unique_rows }}。</p>{% endif %}
+        {% if xinquxian_result.juhuomai.raw_file_links %}
+          <p class="hint">未解析原始解压 Excel（仅供核对）：</p>
+          <ul>
+          {% for item in xinquxian_result.juhuomai.raw_file_links %}
+            <li>{{ item.date }} · {{ item.name }} · <a href="{{ item.url }}">下载原始文件</a></li>
+          {% endfor %}
+          </ul>
+        {% endif %}
+      </section>
+    {% endif %}
+    {% if api_state %}<p class="hint">当前 user_id：{{ api_state.user_id }}；参数来源：{{ api_state.source }}</p>{% endif %}
+    {% if daily_results %}
+      {% for daily in daily_results %}
+      <section class="result">
+        <div class="result-head"><h2>{{ daily.date }} 汇总</h2><span class="secondary">金额单位：元</span></div>
+        {% for validation in daily.validations %}
+          <div class="validation {{ validation.level|default:'warn' }}">
+            {% if validation.passed %}珍疏服校验通过。{% elif validation.blocking %}珍疏服校验未通过，已禁止同步飞书。{% else %}珍疏服今日实时校验未通过，请稍后复查。{% endif %}
+            {{ validation.rule }}。验证标签“珍疏服”账户消耗 {{ validation.base.cost|floatformat:2 }}，病种合计 {{ validation.variants.cost|floatformat:2 }}；订单 {{ validation.base.order_pv|floatformat:0 }} / {{ validation.variants.order_pv|floatformat:0 }}；GMV {{ validation.base.gmv|floatformat:2 }} / {{ validation.variants.gmv|floatformat:2 }}。
+          </div>
+        {% endfor %}
+        <table>
+          <thead><tr><th>标签 / 分类</th><th>账户数</th><th>消耗</th><th>订单</th><th>GMV</th><th>钱包余额</th><th>退货 GMV</th><th>充值</th><th>订单规则</th></tr></thead>
+          <tbody>
+          {% for item in daily.reports %}
+            <tr>
+              <td>{{ item.name }}</td>
+              <td>{{ item.account_count }}</td>
+              <td>{% if item.metrics.cost %}{{ item.cost|floatformat:2 }}{% else %}-{% endif %}</td>
+              <td>{% if item.metrics.orders %}{{ item.orders|floatformat:0 }}{% else %}-{% endif %}</td>
+              <td>{% if item.metrics.gmv %}{{ item.gmv|floatformat:2 }}{% else %}-{% endif %}</td>
+              <td>{% if item.metrics.wallet_balance %}{% if item.wallet_balance is not None %}{{ item.wallet_balance|floatformat:2 }} <span class="secondary">{{ item.wallet_note }}</span>{% else %}- <span class="secondary">{{ item.wallet_note }}</span>{% endif %}{% else %}-{% endif %}</td>
+              <td>{% if item.metrics.refund_gmv %}{% if item.refund_gmv is not None %}{{ item.refund_gmv|floatformat:2 }}{% else %}- <span class="secondary">{{ item.refund_note }}</span>{% endif %}{% else %}-{% endif %}</td>
+              <td>{% if item.metrics.recharge %}{% if item.recharge is not None %}{{ item.recharge|floatformat:2 }}{% else %}-{% endif %}{% else %}-{% endif %}</td>
+              <td class="secondary">{{ item.order_source }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </section>
+      {% endfor %}
+    {% endif %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>报表标签配置</title>
+  <style>
+    :root { --ink:#172033; --muted:#667085; --line:#d9e2ec; --brand:#1769e0; --danger:#b42318; --surface:#fff; --wash:#f4f7fb; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--wash); color:var(--ink); font:14px/1.5 "Microsoft YaHei", Arial, sans-serif; }
+    main { max-width:1120px; margin:0 auto; padding:34px 28px 56px; }
+    h1 { margin:0; font-size:25px; font-weight:650; }
+    .sub { margin:5px 0 22px; color:var(--muted); }
+    .panel { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:18px; margin-bottom:18px; }
+    .toolbar { display:flex; justify-content:space-between; gap:16px; align-items:center; }
+    .active { color:var(--muted); word-break:break-all; }
+    form.inline { display:grid; grid-template-columns: minmax(150px, 1fr) 72px repeat(6, minmax(74px, auto)) minmax(160px, 1fr) auto auto; gap:10px; align-items:center; }
+    input[type="text"], input[type="number"] { width:100%; border:1px solid #c7d1df; border-radius:5px; padding:8px 9px; color:var(--ink); font:inherit; background:white; }
+    label.check { display:flex; gap:6px; align-items:center; color:#42526b; }
+    button, a.button { border:0; min-width:72px; height:36px; padding:0 14px; border-radius:5px; background:var(--brand); color:white; font:inherit; font-weight:600; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+    button.secondary { background:#eef4ff; color:#174ea6; }
+    button.danger { background:#fff1f0; color:var(--danger); }
+    .grid { display:grid; gap:10px; }
+    .row { background:white; border:1px solid var(--line); border-radius:8px; padding:12px; }
+    .error { margin-bottom:18px; border:1px solid #f5b5b5; background:#fff3f3; color:#a51f1f; border-radius:6px; padding:12px 14px; }
+    .empty { color:var(--muted); padding:12px 0; }
+    @media (max-width:860px) {
+      main { padding:22px 14px; }
+      form.inline { grid-template-columns:1fr; }
+      button, a.button { width:100%; }
+      .toolbar { display:block; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="toolbar">
+      <div>
+        <h1>报表标签配置</h1>
+        <p class="sub">配置后，腾讯广告日报默认按启用标签读取，并按每个标签的数据项开关展示。</p>
+      </div>
+      <a class="button" href="/reports/tencent-ads/">返回日报</a>
+    </div>
+
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+    <section class="panel">
+      <strong>当前启用标签</strong>
+      <div class="active">{{ active_tags|join:"，" }}</div>
+    </section>
+
+    <section class="panel">
+      <form method="post" class="inline">
+        <input type="hidden" name="action" value="create">
+        <input type="text" name="name" placeholder="新标签名称">
+        <label class="check"><input type="checkbox" name="enabled" checked>启用</label>
+        <label class="check"><input type="checkbox" name="metric_cost" checked>消耗</label>
+        <label class="check"><input type="checkbox" name="metric_orders" checked>订单</label>
+        <label class="check"><input type="checkbox" name="metric_gmv" checked>GMV</label>
+        <label class="check"><input type="checkbox" name="metric_wallet_balance">钱包</label>
+        <label class="check"><input type="checkbox" name="metric_refund_gmv">退货</label>
+        <label class="check"><input type="checkbox" name="metric_recharge">充值</label>
+        <input type="text" name="note" placeholder="备注">
+        <button type="submit">新增</button>
+        <span></span>
+      </form>
+    </section>
+
+    <section class="grid">
+      {% for tag in tags %}
+      <div class="row">
+        <form method="post" class="inline">
+          <input type="hidden" name="id" value="{{ tag.id }}">
+          <input type="hidden" name="action" value="update">
+          <input type="text" name="name" value="{{ tag.name }}">
+          <label class="check"><input type="checkbox" name="enabled" {% if tag.enabled %}checked{% endif %}>启用</label>
+          <label class="check"><input type="checkbox" name="metric_cost" {% if tag.metric_cost %}checked{% endif %}>消耗</label>
+          <label class="check"><input type="checkbox" name="metric_orders" {% if tag.metric_orders %}checked{% endif %}>订单</label>
+          <label class="check"><input type="checkbox" name="metric_gmv" {% if tag.metric_gmv %}checked{% endif %}>GMV</label>
+          <label class="check"><input type="checkbox" name="metric_wallet_balance" {% if tag.metric_wallet_balance %}checked{% endif %}>钱包</label>
+          <label class="check"><input type="checkbox" name="metric_refund_gmv" {% if tag.metric_refund_gmv %}checked{% endif %}>退货</label>
+          <label class="check"><input type="checkbox" name="metric_recharge" {% if tag.metric_recharge %}checked{% endif %}>充值</label>
+          <input type="text" name="note" value="{{ tag.note }}" placeholder="备注">
+          <button type="submit" class="secondary">保存</button>
+          <button type="submit" class="danger" name="action" value="delete">删除</button>
+        </form>
+      </div>
+      {% empty %}
+      <div class="empty">还没有标签。</div>
+      {% endfor %}
+    </section>
+  </main>
+</body>
+</html>

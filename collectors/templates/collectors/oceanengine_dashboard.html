@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>巨量引擎日报</title>
+  <style>
+    :root { --ink:#172033; --muted:#667085; --line:#d9e2ec; --brand:#126b5f; --surface:#fff; --wash:#f4f7fb; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--wash); color:var(--ink); font:14px/1.5 "Microsoft YaHei", Arial, sans-serif; }
+    main { max-width:1100px; margin:0 auto; padding:34px 28px 56px; }
+    h1 { margin:0; font-size:25px; font-weight:650; }
+    .sub { margin:5px 0 24px; color:var(--muted); }
+    .panel { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:22px; }
+    form { display:grid; grid-template-columns:minmax(260px, 1fr) auto; align-items:end; gap:16px; }
+    label { display:grid; gap:7px; color:#42526b; font-weight:600; }
+    textarea { width:100%; min-height:82px; resize:vertical; border:1px solid #c7d1df; border-radius:5px; padding:9px 10px; color:var(--ink); font:inherit; background:white; }
+    textarea.curl-input { min-height:118px; font-family:Consolas, "Microsoft YaHei", monospace; font-size:12px; }
+    button { border:0; min-width:104px; height:40px; padding:0 18px; border-radius:5px; background:var(--brand); color:white; font:inherit; font-weight:600; cursor:pointer; }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+    .actions form { display:block; }
+    .curl-form { display:grid; grid-template-columns:1fr auto; align-items:end; gap:12px; margin-top:16px; padding-top:16px; border-top:1px solid var(--line); }
+    .secondary-btn { background:#42526b; }
+    .hint { margin:16px 0 0; color:var(--muted); font-size:13px; }
+    .message { margin-top:20px; border:1px solid #bbf7d0; background:#f0fdf4; color:#166534; border-radius:6px; padding:12px 14px; }
+    .error { margin-top:20px; border:1px solid #f5b5b5; background:#fff3f3; color:#a51f1f; border-radius:6px; padding:12px 14px; }
+    .result { margin-top:24px; overflow:auto; }
+    .result-head { display:flex; justify-content:space-between; align-items:baseline; margin:0 0 10px; }
+    .result h2 { margin:0; font-size:18px; }
+    table { width:100%; border-collapse:collapse; background:white; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+    th, td { padding:12px 14px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+    th { background:#f8fafc; color:#56657a; font-weight:600; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align:left; }
+    tr:last-child td { border-bottom:0; }
+    .secondary { color:var(--muted); font-size:12px; }
+    .warn-row td { background:#fff3f3; color:#a51f1f; }
+    .warn-text { color:#a51f1f; font-weight:600; }
+    @media (max-width:780px) { main { padding:22px 14px; } form { grid-template-columns:1fr; } button { width:100%; } .panel { padding:16px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>巨量引擎日报</h1>
+    <p class="sub">账户名称筛选 · 今日与昨日 · ROI2 账户汇总口径</p>
+    <section class="panel">
+      <form method="post">
+        <input type="hidden" name="action" value="query">
+        <label>标签（展示名=搜索关键词）<textarea name="labels">{{ labels_text }}</textarea></label>
+        <button type="submit">查询数据</button>
+      </form>
+      <div class="actions">
+        <form method="post">
+          <input type="hidden" name="action" value="relogin_oceanengine">
+          <input type="hidden" name="labels" value="{{ labels_text }}">
+          <button class="secondary-btn" type="submit">重新登录巨量引擎-熊宝堂</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="relogin_tencent_ads">
+          <input type="hidden" name="labels" value="{{ labels_text }}">
+          <button class="secondary-btn" type="submit">重新登录腾讯广告</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="relogin_yixikeji">
+          <input type="hidden" name="labels" value="{{ labels_text }}">
+          <button class="secondary-btn" type="submit">重新登录聚好麦</button>
+        </form>
+        <form method="post">
+          <input type="hidden" name="action" value="sync_feishu">
+          <input type="hidden" name="labels" value="{{ labels_text }}">
+          <button type="submit">同步到飞书</button>
+        </form>
+      </div>
+      <p class="hint"><a href="/reports/tencent-ads/">腾讯广告日报</a> · <a href="/reports/douyin-mall-files/">抖音商城获取文件</a> · <a href="/config/report-tags/">管理腾讯标签</a></p>
+    </section>
+    {% if login_message %}<div class="message">{{ login_message }}</div>{% endif %}
+    {% if sync_message %}
+      <div class="message">
+        {{ sync_message }}
+        {% if sync_result %}
+          {% for item in sync_result.results %}
+            {{ item.date }} {{ item.action }} 行 {{ item.row }}{% if not forloop.last %}；{% endif %}
+          {% endfor %}
+        {% endif %}
+      </div>
+    {% endif %}
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    {% if daily_results %}
+      {% for daily in daily_results %}
+      <section class="result">
+        <div class="result-head"><h2>{{ daily.date }} 汇总</h2><span class="secondary">金额单位：元</span></div>
+        <table>
+          <thead>
+            <tr>
+              <th>标签</th>
+              <th>账户组</th>
+              <th>搜索关键词</th>
+              <th>账户数</th>
+              <th>整体消耗</th>
+              <th>flow cost</th>
+              <th>共享钱包消耗</th>
+              <th>账户赠款消耗</th>
+              <th>整体成交订单数</th>
+              <th>整体成交金额</th>
+              <th>账户名校验</th>
+              <th>消耗口径</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for item in daily.reports %}
+            <tr class="{% if not item.cost_check_ok %}warn-row{% endif %}">
+              <td>{{ item.name }}</td>
+              <td class="secondary">{{ item.account_display }}</td>
+              <td class="secondary">{{ item.keyword }}</td>
+              <td>{{ item.account_count }}</td>
+              <td>{{ item.cost|floatformat:2 }}</td>
+              <td>{{ item.finance_cost|floatformat:2 }}</td>
+              <td>{{ item.shared_wallet_cost|floatformat:2 }}</td>
+              <td>{{ item.grant_cost|floatformat:2 }}</td>
+              <td>{{ item.orders|floatformat:0 }}</td>
+              <td>{{ item.gmv|floatformat:2 }}</td>
+              <td>{% if item.keyword == "北国" %}{% if item.account_name_check_ok %}<span class="secondary">zy 校验通过</span>{% else %}<span class="warn-text">未通过</span>{% endif %}{% else %}<span class="secondary">-</span>{% endif %}</td>
+              <td class="{% if item.cost_check_warning %}warn-text{% else %}secondary{% endif %}">
+                {{ item.cost_source }}{% if item.cost_check_warning %}：{{ item.cost_check_warning }}{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </section>
+      {% endfor %}
+    {% endif %}
+  </main>
+</body>
+</html>

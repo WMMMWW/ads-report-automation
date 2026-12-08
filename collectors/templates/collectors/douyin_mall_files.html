@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>抖音商城获取文件</title>
+  <style>
+    :root { --ink:#172033; --muted:#667085; --line:#d9e2ec; --brand:#145c6b; --surface:#fff; --wash:#f4f7fb; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--wash); color:var(--ink); font:14px/1.5 "Microsoft YaHei", Arial, sans-serif; }
+    main { max-width:1040px; margin:0 auto; padding:34px 28px 56px; }
+    h1 { margin:0; font-size:25px; font-weight:650; }
+    .sub { margin:5px 0 24px; color:var(--muted); }
+    .panel { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:22px; }
+    .grid { display:grid; grid-template-columns:minmax(220px, 1fr) minmax(220px, 1fr); gap:16px; align-items:start; }
+    label { display:grid; gap:7px; color:#42526b; font-weight:600; }
+    select, input { width:100%; height:40px; border:1px solid #c7d1df; border-radius:5px; padding:0 10px; color:var(--ink); font:inherit; background:white; }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
+    form.inline { display:inline; }
+    button { border:0; min-width:132px; height:40px; padding:0 18px; border-radius:5px; background:var(--brand); color:white; font:inherit; font-weight:600; cursor:pointer; }
+    .secondary-btn { background:#42526b; }
+    .actions a.secondary-btn { display:inline-flex; align-items:center; justify-content:center; min-width:132px; height:40px; padding:0 18px; border-radius:5px; color:white; font-weight:600; text-decoration:none; }
+    .danger-btn { background:#9a3412; }
+    .hint { margin:14px 0 0; color:var(--muted); font-size:13px; }
+    .message { margin-top:20px; border:1px solid #bbf7d0; background:#f0fdf4; color:#166534; border-radius:6px; padding:12px 14px; }
+    .password-box { margin-top:20px; border:1px solid #9dd7ef; background:#eefaff; color:#0f3c52; border-radius:6px; padding:12px 14px; }
+    .password-code { display:inline-block; margin-left:8px; padding:3px 8px; border:1px solid #90c8dc; border-radius:4px; background:#fff; font-family:Consolas, "Microsoft YaHei", monospace; font-size:16px; letter-spacing:1px; }
+    .error { margin-top:20px; border:1px solid #f5b5b5; background:#fff3f3; color:#a51f1f; border-radius:6px; padding:12px 14px; }
+    pre { margin-top:18px; padding:14px; background:#0f172a; color:#dbeafe; border-radius:6px; overflow:auto; white-space:pre-wrap; }
+    nav { margin-top:18px; }
+    a { color:#1769e0; text-decoration:none; }
+    @media (max-width:760px) { main { padding:22px 14px; } .grid { grid-template-columns:1fr; } button { width:100%; } .actions form { width:100%; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>抖音商城获取文件</h1>
+    <p class="sub">抖店订单导出 · 本地 OTP 桥接 · 四店铺辅助操作</p>
+    <section class="panel">
+      <form method="post" id="state-form">
+        <div class="grid">
+          <label>店铺
+            <select name="store">
+              {% for store in stores %}
+                <option value="{{ store }}" {% if store == selected_store %}selected{% endif %}>{{ store }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>验证码等待任务 ID
+            <input name="request_id" value="{{ request_id }}" placeholder="先点击登记验证码等待任务">
+          </label>
+        </div>
+        <p class="hint">手机 APK 服务地址：{{ otp_bridge_public_url }}。电脑本机调用：{{ otp_bridge_url }}。完整验证码只用于填入抖店页面，不在本页面显示。</p>
+        <div class="actions">
+          <button type="submit" name="action" value="open_order_list">打开订单列表</button>
+          <button class="secondary-btn" type="submit" name="action" value="open_order_export">按昨天查询并导出</button>
+          <button class="secondary-btn" type="submit" name="action" value="register_otp">登记验证码等待</button>
+          <button class="danger-btn" type="submit" name="action" value="fill_otp">自动填验证码并确认</button>
+          <a class="secondary-btn" href="/reports/douyin-mall-parser/">解压解析四店订单</a>
+        </div>
+      </form>
+      <p class="hint">流程：店铺选“全部”时会依次打开或发起四个店铺导出；手机不在同一网络时保持 Tailscale 在线，并在 APK 中填写上面的手机 APK 服务地址。</p>
+      <nav><a href="/reports/douyin-mall-parser/">解压解析千川订单</a> · <a href="/reports/tencent-ads/">腾讯广告日报</a> · <a href="/reports/oceanengine/">巨量引擎日报</a></nav>
+    </section>
+    {% if message %}<div class="message">{{ message }}</div>{% endif %}
+    {% if unzip_passwords %}
+      <div class="password-box">
+        解压码
+        {% for item in unzip_passwords %}
+          <div>{{ item.store }}<span class="password-code">{{ item.password }}</span></div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% if unzip_password %}
+      <div class="password-box">解压码<span class="password-code">{{ unzip_password }}</span></div>
+    {% elif unzip_password_masked %}
+      <div class="password-box">解压码暂未完整获取，最近识别：{{ unzip_password_masked }}</div>
+    {% endif %}
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    {% if action_result %}<pre>{{ action_result }}</pre>{% endif %}
+  </main>
+</body>
+</html>
