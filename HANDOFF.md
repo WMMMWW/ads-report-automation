@@ -15,7 +15,7 @@ Updated: 2026-12-08. This repository's current code and configuration define the
 
 - Tencent daily reports: 瑞隆安、荣发、百年尚氏, plus CID-backed 肠胃宁、咽炎片、天麻胶囊、调经膏、葡萄糖酸钙.
 - New Curve is a separate flow: Tencent spend, Jingzhuntong JDS data, and Juhomai order exports/parsing, followed by reconciliation and Feishu sync.
-- Rongfa order reporting and Rongfa finance use separate Jingzhuntong sessions.
+- Rongfa daily spend is read from Pivot. The standard flow skips the `养血3` Jingzhuntong order export and uses Tencent report order/refund fields; `养血1` is a separate Jingzhuntong finance session for recharge and grant-compensation amounts. The `养血3` login action is retained, but the current daily flow does not create its order-export task.
 - 桂圆 has been removed from the active project. Historical products such as 珍疏服、沙棘 and 乌鸡白凤丸 are not part of the default sync.
 - Douyin parsing processes shops that have matching source archives. 普安 is not permanently skipped; skip it only for a run when its archive is absent.
 

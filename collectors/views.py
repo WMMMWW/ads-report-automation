@@ -226,7 +226,7 @@ def _run_tencent_feishu_sync_unlocked(
     finance_result = None
     if not skip_rongfa_jds:
         days = [timezone.localdate() - timedelta(days=1), timezone.localdate()]
-        apply_rongfa_jzt_metrics(result, days)
+        apply_rongfa_jzt_metrics(result, days, include_orders=False)
         finance_result = apply_rongfa_finance_metrics(result, days)
     regular_sync = sync_tencent_report_to_feishu(
         result,
@@ -249,6 +249,7 @@ def _run_rongfa_query_and_sync() -> tuple[dict, dict, dict]:
         jzt_result = apply_rongfa_jzt_metrics(
             result,
             [run_date - timedelta(days=1), run_date],
+            include_orders=False,
         )
         jzt_result["finance"] = apply_rongfa_finance_metrics(
             result,
@@ -285,6 +286,7 @@ def _apply_rongfa_jzt_when_selected(
         return apply_rongfa_jzt_metrics(
             report,
             [timezone.localdate() - timedelta(days=1), timezone.localdate()],
+            include_orders=False,
         )
     return {"skipped": True, "reason": "本次未查询荣发京准通数据。"}
 
@@ -793,7 +795,7 @@ def tencent_ads_dashboard_view(request: HttpRequest):
                 context["api_state"] = result["api_state"]
                 context["sync_result"] = sync_result
                 context["rongfa_jzt_result"] = jzt_result
-                context["sync_message"] = "荣发今天和昨天的数据已查询，并仅同步到荣发飞书表。"
+                context["sync_message"] = "荣发今天和昨天的数据已查询，并仅同步到荣发飞书表；京准通订单导出已跳过。"
             elif action == "query_sync_rongfa_finance":
                 _finance_result, sync_result = _run_rongfa_finance_query_and_sync()
                 context["sync_result"] = sync_result

@@ -4,6 +4,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.test import Client, SimpleTestCase
+from django.utils import timezone
 
 from collectors.services.jzt_orders import ACCOUNTS, XINQUXIAN_LOGIN_URL
 
@@ -112,6 +113,47 @@ class JingzhuntongLoginDashboardTests(SimpleTestCase):
         apply_jzt.assert_not_called()
         apply_finance.assert_not_called()
 
+    def test_default_tencent_sync_keeps_rongfa_but_skips_jzt_order_export(self):
+        from collectors.views import _run_tencent_feishu_sync_unlocked
+
+        run_date = timezone.localdate()
+        report = {"daily_results": [], "api_state": {"user_id": "test"}}
+        with (
+            patch("collectors.views._build_split_tencent_report", return_value=report),
+            patch("collectors.views.apply_rongfa_jzt_metrics") as apply_jzt,
+            patch("collectors.views.apply_rongfa_finance_metrics") as apply_finance,
+            patch("collectors.views.sync_tencent_report_to_feishu", return_value={"ok": True}) as sync_regular,
+            patch("collectors.views.sync_cid_report_to_feishu", return_value={"ok": True}),
+        ):
+            _run_tencent_feishu_sync_unlocked()
+
+        days = [run_date - timedelta(days=1), run_date]
+        apply_jzt.assert_called_once_with(report, days, include_orders=False)
+        apply_finance.assert_called_once_with(report, days)
+        sync_regular.assert_called_once_with(report, run_date=run_date, skip_reports=None)
+
+    def test_regular_rongfa_query_uses_pivot_without_jzt_order_export(self):
+        run_date = timezone.localdate()
+        report = {
+            "daily_results": [],
+            "api_state": {"user_id": "test", "source": "test"},
+        }
+        with (
+            patch("collectors.views._build_split_tencent_report", return_value=report),
+            patch("collectors.views.apply_rongfa_jzt_metrics") as apply_jzt,
+        ):
+            response = self.client.post(
+                self.url,
+                {"action": "query_tencent", "tags": "荣发"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        apply_jzt.assert_called_once_with(
+            report,
+            [run_date - timedelta(days=1), run_date],
+            include_orders=False,
+        )
+
     def test_skip_rongfa_sync_button_runs_skip_mode(self):
         report = {
             "daily_results": [],
@@ -149,7 +191,7 @@ class JingzhuntongLoginDashboardTests(SimpleTestCase):
         }
         with (
             patch("collectors.views._build_split_tencent_report", return_value=report) as build,
-            patch("collectors.views.apply_rongfa_jzt_metrics", return_value={"source_file": "orders.xlsx"}) as apply_jzt,
+            patch("collectors.views.apply_rongfa_jzt_metrics", return_value={"order_export_skipped": True}) as apply_jzt,
             patch("collectors.views.apply_rongfa_finance_metrics", return_value={"applied": []}) as apply_finance,
             patch("collectors.views.sync_rongfa_report_to_feishu", return_value=sync_result) as sync_rongfa,
             patch("collectors.views._run_tencent_feishu_sync") as full_sync,
@@ -165,6 +207,7 @@ class JingzhuntongLoginDashboardTests(SimpleTestCase):
         apply_jzt.assert_called_once_with(
             report,
             [run_date - timedelta(days=1), run_date],
+            include_orders=False,
         )
         apply_finance.assert_called_once_with(
             report,
@@ -173,7 +216,7 @@ class JingzhuntongLoginDashboardTests(SimpleTestCase):
         sync_rongfa.assert_called_once_with(report, run_date=run_date)
         full_sync.assert_not_called()
         self.assertContains(response, "荣发今天和昨天的数据已查询，并仅同步到荣发飞书表")
-        self.assertContains(response, "荣发京准通源文件：orders.xlsx")
+        self.assertNotContains(response, "荣发京准通源文件")
 
     def test_rongfa_finance_button_queries_and_syncs_finance_only(self):
         from django.utils import timezone

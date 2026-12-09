@@ -861,25 +861,35 @@ def export_jzt_order_file(account_key: str, start_day: date, end_day: date) -> d
                 context.close()
 
 
-def apply_rongfa_jzt_metrics(report: dict[str, Any], days: list[date]) -> dict[str, Any]:
-    """Merge Rongfa JDS cost and attributed order metrics into the daily report."""
+def apply_rongfa_jzt_metrics(
+    report: dict[str, Any],
+    days: list[date],
+    *,
+    include_orders: bool = True,
+) -> dict[str, Any]:
+    """Merge Pivot spend and optionally exported Jingzhuntong order metrics."""
     from .xinquxian_jds import _money, fetch_jds_spend, parse_attribution_file
 
     if not days:
         return {"skipped": True, "reason": "未指定日期。"}
-    export = export_jzt_order_file("rongfa", min(days), max(days))
-    parsed = parse_attribution_file(
-        export["path"],
-        days,
-        require_tencent_platform=False,
-    )
-    stats_by_day = {item["date"]: item for item in parsed["stats"]}
+    export = None
+    stats_by_day = {}
+    if include_orders:
+        export = export_jzt_order_file("rongfa", min(days), max(days))
+        parsed = parse_attribution_file(
+            export["path"],
+            days,
+            require_tencent_platform=False,
+        )
+        stats_by_day = {item["date"]: item for item in parsed["stats"]}
+    requested_days = {day.isoformat() for day in days}
     applied = []
     for daily in report.get("daily_results") or []:
         day_text = str(daily.get("date") or "")
-        if day_text not in stats_by_day:
+        if not day_text or day_text not in requested_days:
             continue
-        stats = stats_by_day[day_text]
+        if include_orders and day_text not in stats_by_day:
+            continue
         target = next(
             (item for item in daily.get("reports", []) if item.get("name") == "荣发"),
             None,
@@ -894,32 +904,42 @@ def apply_rongfa_jzt_metrics(report: dict[str, Any], days: list[date]) -> dict[s
                 "wallet_note": "",
             }
             daily.setdefault("reports", []).append(target)
-        target.update({
-            "cost": fetch_jds_spend(
-                date.fromisoformat(day_text),
-                product="养血荣发",
-                media_channel="",
-                media_channel_exclude="京准通-JDS-巨量",
-            ),
-            "orders": _money(stats["total_orders"]),
-            "gmv": _money(stats["paid_gmv"]),
-            "refund_count": _money(stats["refund_orders"]),
-            "refund_gmv": _money(stats["refund_gmv"]),
-            "order_source": "京准通JDS订单",
-            "refund_note": "京准通JDS退款订单",
-        })
-        applied.append({
+        target["cost"] = fetch_jds_spend(
+            date.fromisoformat(day_text),
+            product="养血荣发",
+            media_channel="",
+            media_channel_exclude="京准通-JDS-巨量",
+        )
+        item_result = {
             "date": day_text,
-            "orders": stats["total_orders"],
-            "gmv": f"{stats['paid_gmv']:.2f}",
-            "refund_orders": stats["refund_orders"],
-            "refund_gmv": f"{stats['refund_gmv']:.2f}",
             "cost": f"{target['cost']:.2f}",
-        })
-    return {
+        }
+        if include_orders:
+            stats = stats_by_day.get(day_text)
+            target.update({
+                "orders": _money(stats["total_orders"]),
+                "gmv": _money(stats["paid_gmv"]),
+                "refund_count": _money(stats["refund_orders"]),
+                "refund_gmv": _money(stats["refund_gmv"]),
+                "order_source": "京准通JDS订单",
+                "refund_note": "京准通JDS退款订单",
+            })
+            item_result.update({
+                "orders": stats["total_orders"],
+                "gmv": f"{stats['paid_gmv']:.2f}",
+                "refund_orders": stats["refund_orders"],
+                "refund_gmv": f"{stats['refund_gmv']:.2f}",
+            })
+        applied.append(item_result)
+    result = {
         "account": "荣发",
-        "source_file": export["path"],
-        "task_pk": export["task_pk"],
         "applied": applied,
     }
+    if export:
+        result["source_file"] = export["path"]
+        result["task_pk"] = export["task_pk"]
+    else:
+        result["order_export_skipped"] = True
+        result["reason"] = "按当前荣发流程跳过京准通订单导出；订单及退款字段沿用腾讯报告结果。"
+    return result
 
