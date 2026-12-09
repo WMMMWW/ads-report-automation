@@ -23,6 +23,7 @@ class JingzhuntongLoginDashboardTests(SimpleTestCase):
         self.assertContains(response, "重新登录京准通（荣发_养血3JDS）")
         self.assertContains(response, "重新登录京准通（荣发_养血1）")
         self.assertContains(response, "查询并同步荣发数据")
+        self.assertContains(response, "查询荣发京准通订单")
         self.assertContains(response, "查询并同步荣发金额数据")
         self.assertContains(response, "查询新曲线数据")
         self.assertNotContains(response, "发送机器人")
@@ -174,7 +175,7 @@ class JingzhuntongLoginDashboardTests(SimpleTestCase):
         sync.assert_called_once_with(skip_rongfa_jds=True)
         self.assertContains(response, "本次跳过荣发日报、JDS 和财务数据")
 
-    def test_rongfa_button_queries_and_syncs_only_rongfa(self):
+    def test_rongfa_button_queries_jzt_orders_and_syncs_only_rongfa(self):
         from django.utils import timezone
 
         run_date = timezone.localdate()
@@ -192,7 +193,7 @@ class JingzhuntongLoginDashboardTests(SimpleTestCase):
         }
         with (
             patch("collectors.views._build_split_tencent_report", return_value=report) as build,
-            patch("collectors.views.apply_rongfa_jzt_metrics", return_value={"order_export_skipped": True}) as apply_jzt,
+            patch("collectors.views.apply_rongfa_jzt_metrics", return_value={"source_file": "test.xlsx"}) as apply_jzt,
             patch("collectors.views.apply_rongfa_finance_metrics", return_value={"applied": []}) as apply_finance,
             patch("collectors.views.sync_rongfa_report_to_feishu", return_value=sync_result) as sync_rongfa,
             patch("collectors.views._run_tencent_feishu_sync") as full_sync,
@@ -208,7 +209,7 @@ class JingzhuntongLoginDashboardTests(SimpleTestCase):
         apply_jzt.assert_called_once_with(
             report,
             [run_date - timedelta(days=1), run_date],
-            include_orders=False,
+            include_orders=True,
         )
         apply_finance.assert_called_once_with(
             report,
@@ -216,8 +217,37 @@ class JingzhuntongLoginDashboardTests(SimpleTestCase):
         )
         sync_rongfa.assert_called_once_with(report, run_date=run_date)
         full_sync.assert_not_called()
-        self.assertContains(response, "荣发今天和昨天的数据已查询，并仅同步到荣发飞书表")
-        self.assertNotContains(response, "荣发京准通源文件")
+        self.assertContains(response, "荣发今天和昨天的数据已查询并同步到荣发飞书表")
+
+    def test_rongfa_jzt_orders_button_queries_without_syncing_feishu(self):
+        from django.utils import timezone
+
+        result = {
+            "source_file": "orders.xlsx",
+            "source_rows": 12,
+            "applied": [{
+                "date": timezone.localdate().isoformat(),
+                "orders": 8,
+                "paid_gmv": "456.00",
+                "refund_count": 2,
+                "refund_gmv": "99.00",
+            }],
+        }
+        with (
+            patch("collectors.views._run_rongfa_jzt_orders_query", return_value=result) as query,
+            patch("collectors.views.sync_rongfa_report_to_feishu") as sync,
+        ):
+            response = self.client.post(
+                self.url,
+                {"action": "query_rongfa_jzt_orders"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        query.assert_called_once_with()
+        sync.assert_not_called()
+        self.assertContains(response, "荣发京准通订单核对")
+        self.assertContains(response, "退款次数")
+        self.assertContains(response, "456.00")
 
     def test_rongfa_finance_button_queries_and_syncs_finance_only(self):
         from django.utils import timezone

@@ -70,6 +70,7 @@ from .services.jzt_orders import (
     apply_rongfa_jzt_metrics,
     export_jzt_order_file,
     login_jzt_account,
+    query_rongfa_jzt_order_metrics,
 )
 from .services.juhuomai_xinquxian import (
     export_and_parse_xinquxian_orders,
@@ -250,7 +251,7 @@ def _run_rongfa_query_and_sync() -> tuple[dict, dict, dict]:
         jzt_result = apply_rongfa_jzt_metrics(
             result,
             [run_date - timedelta(days=1), run_date],
-            include_orders=False,
+            include_orders=True,
         )
         jzt_result["finance"] = apply_rongfa_finance_metrics(
             result,
@@ -258,6 +259,14 @@ def _run_rongfa_query_and_sync() -> tuple[dict, dict, dict]:
         )
         sync_result = sync_rongfa_report_to_feishu(result, run_date=run_date)
     return result, sync_result, jzt_result
+
+
+def _run_rongfa_jzt_orders_query() -> dict:
+    with _YIXIKEJI_FLOW_LOCK:
+        run_date = timezone.localdate()
+        return query_rongfa_jzt_order_metrics(
+            [run_date - timedelta(days=1), run_date]
+        )
 
 
 def _run_rongfa_finance_query_and_sync() -> tuple[dict, dict]:
@@ -692,6 +701,8 @@ def tencent_ads_dashboard_view(request: HttpRequest):
         "query_note": None,
         "skip_rongfa_jds": False,
         "rongfa_jzt_result": None,
+        "rongfa_jzt_order_result": None,
+        "rongfa_jzt_order_message": None,
     }
     if request.method == "GET" and request.GET.get("resume_feishu_sync") == "1":
         try:
@@ -797,7 +808,10 @@ def tencent_ads_dashboard_view(request: HttpRequest):
                 context["api_state"] = result["api_state"]
                 context["sync_result"] = sync_result
                 context["rongfa_jzt_result"] = jzt_result
-                context["sync_message"] = "荣发今天和昨天的数据已查询，并仅同步到荣发飞书表；京准通订单导出已跳过。"
+                context["sync_message"] = "荣发今天和昨天的数据已查询并同步到荣发飞书表；订单和退款指标来自京准通导出解析。"
+            elif action == "query_rongfa_jzt_orders":
+                context["rongfa_jzt_order_result"] = _run_rongfa_jzt_orders_query()
+                context["rongfa_jzt_order_message"] = "已自动导出并解析荣发京准通订单文件；本次仅查询，未写入飞书。"
             elif action == "query_sync_rongfa_finance":
                 _finance_result, sync_result = _run_rongfa_finance_query_and_sync()
                 context["sync_result"] = sync_result
@@ -861,10 +875,10 @@ def tencent_ads_dashboard_view(request: HttpRequest):
                     )
             elif action == "query_xinquxian_jds":
                 context["xinquxian_jds_result"] = _run_xinquxian_jds(write=False)
-                context["xinquxian_jds_message"] = "已自动导出京准通订单文件、查询 Pivot JDS 花费，并核对昨天和今天的新曲线 JDS 数据；当前只读。"
+                context["xinquxian_jds_message"] = "已自动导出京准通订单文件；昨日消耗来自腾讯代理商财务（管佳康），今日消耗按账户名动态核验后来自腾讯 JDS 多账户汇总，并核对昨天和今天的新曲线 JDS 数据；当前只读。"
             elif action == "sync_xinquxian_jds":
                 context["xinquxian_jds_result"] = _run_xinquxian_jds(write=True)
-                context["xinquxian_jds_message"] = "已将新曲线 JDS 今天花费，以及今天和昨天的总订单、支付订单、支付GMV、取消订单和取消金额写入飞书；今天行已恢复显示。"
+                context["xinquxian_jds_message"] = "已将新曲线 JDS 昨日代理商消耗、今日腾讯多账户消耗，以及今天和昨天的总订单、支付订单、支付GMV、取消订单和取消金额写入飞书；今天行已恢复显示。"
             elif action in {"query", "query_tencent"}:
                 result = _build_split_tencent_report(
                     _normal_tencent_tags(parse_tags(tags_text)),

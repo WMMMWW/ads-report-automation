@@ -3,13 +3,14 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.message import Message
 from pathlib import Path
 from typing import Any, Iterator
 from urllib.parse import unquote
 
 from django.conf import settings
+from django.utils import timezone as django_timezone
 
 from .local_env import configured
 
@@ -861,26 +862,57 @@ def export_jzt_order_file(account_key: str, start_day: date, end_day: date) -> d
                 context.close()
 
 
+def _export_and_parse_rongfa_jzt_orders(days: list[date]) -> tuple[dict[str, Any], dict[str, Any]]:
+    from .xinquxian_jds import parse_attribution_file
+
+    if not days:
+        raise JingzhuntongError("未指定荣发京准通订单查询日期。")
+    export = export_jzt_order_file("rongfa", min(days), max(days))
+    parsed = parse_attribution_file(
+        export["path"],
+        days,
+        require_tencent_platform=False,
+    )
+    return export, parsed
+
+
+def query_rongfa_jzt_order_metrics(days: list[date]) -> dict[str, Any]:
+    """Export and parse Rongfa JDS orders for display without writing Feishu."""
+    export, parsed = _export_and_parse_rongfa_jzt_orders(days)
+    return {
+        "account": "荣发",
+        "source_file": export["path"],
+        "source_rows": parsed["source_rows"],
+        "applied": [
+            {
+                "date": item["date"],
+                "orders": item["total_orders"],
+                "paid_gmv": f"{item['paid_gmv']:.2f}",
+                "refund_count": item["refund_orders"],
+                "refund_gmv": f"{item['refund_gmv']:.2f}",
+            }
+            for item in parsed["stats"]
+        ],
+    }
+
+
 def apply_rongfa_jzt_metrics(
     report: dict[str, Any],
     days: list[date],
     *,
     include_orders: bool = True,
 ) -> dict[str, Any]:
-    """Merge Pivot spend and optionally exported Jingzhuntong order metrics."""
-    from .xinquxian_jds import _money, fetch_jds_spend, parse_attribution_file
+    """Merge JDS/Pivot spend and optionally exported Jingzhuntong order metrics."""
+    from .xinquxian_jds import _money, fetch_jds_spend
+    from .tencent_agency_finance import fetch_agency_daily_cost
+    from .tencent_jds_spend import fetch_integrated_jds_spend
 
     if not days:
         return {"skipped": True, "reason": "未指定日期。"}
     export = None
     stats_by_day = {}
     if include_orders:
-        export = export_jzt_order_file("rongfa", min(days), max(days))
-        parsed = parse_attribution_file(
-            export["path"],
-            days,
-            require_tencent_platform=False,
-        )
+        export, parsed = _export_and_parse_rongfa_jzt_orders(days)
         stats_by_day = {item["date"]: item for item in parsed["stats"]}
     requested_days = {day.isoformat() for day in days}
     applied = []
@@ -904,15 +936,25 @@ def apply_rongfa_jzt_metrics(
                 "wallet_note": "",
             }
             daily.setdefault("reports", []).append(target)
-        target["cost"] = fetch_jds_spend(
-            date.fromisoformat(day_text),
-            product="养血荣发",
-            media_channel="",
-            media_channel_exclude="京准通-JDS-巨量",
-        )
+        selected_day = date.fromisoformat(day_text)
+        if selected_day == django_timezone.localdate() - timedelta(days=1):
+            target["cost"] = fetch_agency_daily_cost(selected_day, account="rongfa")
+            cost_source = "腾讯代理商财务（陕西藏德康）"
+        elif selected_day == django_timezone.localdate():
+            target["cost"] = fetch_integrated_jds_spend(selected_day, account="rongfa")
+            cost_source = "腾讯 JDS 多账户（上海盟耀信息科技有限公司）"
+        else:
+            target["cost"] = fetch_jds_spend(
+                selected_day,
+                product="养血荣发",
+                media_channel="",
+                media_channel_exclude="京准通-JDS-巨量",
+            )
+            cost_source = "Pivot"
         item_result = {
             "date": day_text,
             "cost": f"{target['cost']:.2f}",
+            "cost_source": cost_source,
         }
         if include_orders:
             stats = stats_by_day.get(day_text)
@@ -938,6 +980,7 @@ def apply_rongfa_jzt_metrics(
     if export:
         result["source_file"] = export["path"]
         result["task_pk"] = export["task_pk"]
+        result["source_rows"] = parsed["source_rows"]
     else:
         result["order_export_skipped"] = True
         result["reason"] = "按当前荣发流程跳过京准通订单导出；订单及退款字段沿用腾讯报告结果。"

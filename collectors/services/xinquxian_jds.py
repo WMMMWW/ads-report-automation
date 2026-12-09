@@ -16,6 +16,8 @@ from .feishu_sheets import (
     sheet_id,
 )
 from .feishu_xinquxian_sync import ensure_xinquxian_day_row
+from .tencent_agency_finance import fetch_agency_daily_cost
+from .tencent_jds_spend import fetch_integrated_jds_spend
 
 
 XINQUXIAN_JDS_SECTION_TITLE = "新曲线-腾讯JDS"
@@ -292,7 +294,14 @@ def compare_xinquxian_jds(
         [yesterday, today],
         require_tencent_platform=require_tencent_platform,
     )
-    spend = {day.isoformat(): fetch_jds_spend(day) for day in (yesterday, today)}
+    spend = {
+        yesterday.isoformat(): fetch_agency_daily_cost(yesterday, account="xinquxian"),
+        today.isoformat(): fetch_integrated_jds_spend(today, account="xinquxian"),
+    }
+    spend_sources = {
+        yesterday.isoformat(): "腾讯代理商财务（管佳康）",
+        today.isoformat(): "腾讯 JDS 多账户（广东储牌药业）",
+    }
     comparisons: list[dict[str, Any]] = []
     stats_by_date = {item["date"]: item for item in parsed["stats"]}
 
@@ -330,6 +339,7 @@ def compare_xinquxian_jds(
                 "csv_refund_gmv": f"{csv_stats['refund_gmv']:.2f}",
                 "feishu_refund_gmv": "",
                 "pivot_spend": f"{spend[day.isoformat()]:.2f}",
+                "spend_source": spend_sources[day.isoformat()],
                 "feishu_spend": "",
                 "spend_difference": "",
                 "status": "跳过（未找到可写入的工作表）",
@@ -402,6 +412,7 @@ def compare_xinquxian_jds(
                 "csv_refund_gmv": f"{csv_stats['refund_gmv']:.2f}",
                 "feishu_refund_gmv": f"{feishu_refund_gmv:.2f}",
                 "pivot_spend": f"{spend[day.isoformat()]:.2f}",
+                "spend_source": spend_sources[day.isoformat()],
                 "feishu_spend": f"{feishu_spend:.2f}",
                 "spend_difference": f"{spend[day.isoformat()] - feishu_spend:.2f}",
                 "status": status,

@@ -90,6 +90,10 @@
           <button class="sync-btn" type="submit">查询并同步荣发数据</button>
         </form>
         <form method="post">
+          <input type="hidden" name="action" value="query_rongfa_jzt_orders">
+          <button class="secondary-btn" type="submit">查询荣发京准通订单</button>
+        </form>
+        <form method="post">
           <input type="hidden" name="action" value="query_sync_rongfa_finance">
           <button class="sync-btn" type="submit">查询并同步荣发金额数据</button>
         </form>
@@ -99,7 +103,7 @@
           <button class="sync-btn" type="submit">查询新曲线数据</button>
         </form>
       </div>
-      <p class="hint">“查询腾讯数据”会查询今天和昨天的普通腾讯日报及 CID 数据；荣发消耗取 Pivot，荣发标准流程跳过京准通订单导出，订单及退款字段沿用腾讯报告结果。“查询并同步荣发金额数据”只读取荣发_养血1财务流水并更新飞书 N 列充值金额、P 列赠款赔付，不改动 O 列账户余额公式及其他日报数据；“查询新曲线数据”会查询腾讯花费、自动导出并解析京准通 JDS 订单，以及导出解析聚好麦订单。京准通重登录按钮分别保存各自的独立登录态；如出现验证码，请在打开的浏览器中完成。</p>
+      <p class="hint">“查询荣发京准通订单”会自动导出并解析订单数、实付 GMV、退款次数和退款金额，仅展示、不写飞书；“查询并同步荣发数据”会使用同一京准通导出结果，将这些指标连同腾讯消耗和荣发资金数据写入荣发表。“查询并同步荣发金额数据”只更新充值金额和赠款赔付，不改账户余额及其他日报字段；“查询新曲线数据”会查询腾讯花费、自动导出并解析京准通 JDS 订单，以及导出解析聚好麦订单。京准通重登录按钮分别保存各自的独立登录态；如出现验证码，请在打开的浏览器中完成。</p>
       <p class="hint"><a href="/reports/oceanengine/">巨量引擎日报</a> · <a href="/reports/douyin-mall-files/">抖音商城获取文件</a> · <a href="/config/report-tags/">管理默认标签</a></p>
     </section>
     {% if login_message %}<div class="message">{{ login_message }}</div>{% endif %}
@@ -116,6 +120,7 @@
             {{ item.scope }}失败：{{ item.error }}{% if not forloop.last %}；{% endif %}
           {% endfor %}
           {% if rongfa_jzt_result.source_file %}<br>荣发京准通源文件：{{ rongfa_jzt_result.source_file }}{% endif %}
+          {% for item in rongfa_jzt_result.applied %}<br>荣发订单 {{ item.date }}：{{ item.orders }} 单，实付 GMV {{ item.gmv }} 元，退款 {{ item.refund_orders }} 次 / {{ item.refund_gmv }} 元{% endfor %}
           {% for item in rongfa_jzt_result.finance.applied %}<br>荣发资金 {{ item.date }}：充值 {{ item.recharge }} 元，赠款赔付 {{ item.grant_compensation }} 元{% endfor %}
           {% for item in sync_result.rongfa_finance.applied %}<br>荣发资金 {{ item.date }}：充值 {{ item.recharge }} 元，赠款赔付 {{ item.grant_compensation }} 元{% endfor %}
         {% endif %}
@@ -138,17 +143,31 @@
       </div>
     {% endif %}
     {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    {% if rongfa_jzt_order_message %}
+      <div class="message">{{ rongfa_jzt_order_message }} 文件：<code>{{ rongfa_jzt_order_result.source_file }}</code>；源数据 {{ rongfa_jzt_order_result.source_rows }} 行。</div>
+      <section class="result">
+        <div class="result-head"><h2>荣发京准通订单核对</h2><span class="secondary">源自京准通自动导出文件</span></div>
+        <table>
+          <thead><tr><th>日期</th><th>订单数</th><th>实付 GMV</th><th>退款次数</th><th>退款金额</th></tr></thead>
+          <tbody>
+          {% for item in rongfa_jzt_order_result.applied %}
+            <tr><td>{{ item.date }}</td><td>{{ item.orders }}</td><td>{{ item.paid_gmv }}</td><td>{{ item.refund_count }}</td><td>{{ item.refund_gmv }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    {% endif %}
     {% if xinquxian_message %}<div class="message">{{ xinquxian_message }}</div>{% endif %}
     {% if xinquxian_jds_message %}<div class="message">{{ xinquxian_jds_message }}</div>{% endif %}
     {% if xinquxian_jds_result %}
       <section class="result">
-        <div class="result-head"><h2>新曲线 JDS 核对</h2><span class="secondary">花费来自 Pivot；订单、GMV及退款来自京准通自动导出</span></div>
+        <div class="result-head"><h2>新曲线 JDS 核对</h2><span class="secondary">昨日花费来自腾讯代理商财务（管佳康），今日花费来自账户名核验后的腾讯 JDS 多账户汇总；订单、GMV及退款来自京准通自动导出</span></div>
         <p class="hint">文件：<code>{{ xinquxian_jds_result.source_file }}</code>；源数据 {{ xinquxian_jds_result.source_rows }} 行；分段：{{ xinquxian_jds_result.section_title }}</p>
         <table>
-          <thead><tr><th>日期</th><th>工作表</th><th>行</th><th>CSV总订单</th><th>飞书总订单</th><th>总订单差异</th><th>CSV支付订单</th><th>飞书支付订单</th><th>支付订单差异</th><th>CSV支付GMV</th><th>飞书支付GMV</th><th>GMV差异</th><th>CSV退款</th><th>CSV退款金额</th><th>Pivot花费</th><th>飞书花费</th><th>花费差异</th><th>结果</th></tr></thead>
+          <thead><tr><th>日期</th><th>工作表</th><th>行</th><th>CSV总订单</th><th>飞书总订单</th><th>总订单差异</th><th>CSV支付订单</th><th>飞书支付订单</th><th>支付订单差异</th><th>CSV支付GMV</th><th>飞书支付GMV</th><th>GMV差异</th><th>CSV退款</th><th>CSV退款金额</th><th>消耗来源</th><th>消耗</th><th>飞书花费</th><th>花费差异</th><th>结果</th></tr></thead>
           <tbody>
           {% for item in xinquxian_jds_result.comparisons %}
-            <tr><td>{{ item.date }}</td><td>{{ item.sheet_title }}</td><td>{{ item.row }}</td><td>{{ item.csv_orders }}</td><td>{{ item.feishu_orders }}</td><td>{{ item.orders_difference }}</td><td>{{ item.csv_paid_orders }}</td><td>{{ item.feishu_paid_orders }}</td><td>{{ item.paid_orders_difference }}</td><td>{{ item.csv_gmv }}</td><td>{{ item.feishu_gmv }}</td><td>{{ item.gmv_difference }}</td><td>{{ item.csv_refund_orders }}</td><td>{{ item.csv_refund_gmv }}</td><td>{{ item.pivot_spend }}</td><td>{{ item.feishu_spend }}</td><td>{{ item.spend_difference }}</td><td>{{ item.status }}</td></tr>
+            <tr><td>{{ item.date }}</td><td>{{ item.sheet_title }}</td><td>{{ item.row }}</td><td>{{ item.csv_orders }}</td><td>{{ item.feishu_orders }}</td><td>{{ item.orders_difference }}</td><td>{{ item.csv_paid_orders }}</td><td>{{ item.feishu_paid_orders }}</td><td>{{ item.paid_orders_difference }}</td><td>{{ item.csv_gmv }}</td><td>{{ item.feishu_gmv }}</td><td>{{ item.gmv_difference }}</td><td>{{ item.csv_refund_orders }}</td><td>{{ item.csv_refund_gmv }}</td><td>{{ item.spend_source }}</td><td>{{ item.pivot_spend }}</td><td>{{ item.feishu_spend }}</td><td>{{ item.spend_difference }}</td><td>{{ item.status }}</td></tr>
           {% endfor %}
           </tbody>
         </table>
