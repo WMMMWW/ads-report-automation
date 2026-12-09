@@ -18,6 +18,7 @@ class JingzhuntongLoginDashboardTests(SimpleTestCase):
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
         self.assertContains(response, "重新登录京准通（新曲线JDS）")
         self.assertContains(response, "重新登录京准通（荣发_养血3JDS）")
         self.assertContains(response, "重新登录京准通（荣发_养血1）")

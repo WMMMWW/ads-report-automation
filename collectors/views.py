@@ -19,6 +19,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.shortcuts import render
 from django.core.serializers.json import DjangoJSONEncoder
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 
 from .models import ReportTag
@@ -667,6 +668,7 @@ def oceanengine_report_view(request: HttpRequest):
 
 
 @csrf_exempt
+@never_cache
 def tencent_ads_dashboard_view(request: HttpRequest):
     tags_text = request.POST.get("tags", "\n".join(configured_report_tags()))
     action = request.POST.get("action", "query")
