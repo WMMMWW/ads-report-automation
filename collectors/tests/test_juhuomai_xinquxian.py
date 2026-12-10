@@ -27,9 +27,18 @@ class JuhuomaiXinquxianParserTests(SimpleTestCase):
         self.assertIn('pointerEvents = "none"', state["script"])
 
     def test_download_center_station_message_modal_is_dismissed(self):
-        state = {"visible": True, "close_clicks": 0}
+        state = {
+            "visible": True,
+            "seconds_left": 5,
+            "scrolled_to_end": False,
+            "confirm_clicks": 0,
+        }
 
-        class CloseButton:
+        class MissingCloseButton:
+            def count(self):
+                return 0
+
+        class ConfirmButton:
             def count(self):
                 return 1
 
@@ -40,9 +49,23 @@ class JuhuomaiXinquxianParserTests(SimpleTestCase):
             def is_visible(self):
                 return state["visible"]
 
-            def click(self, **_kwargs):
-                state["close_clicks"] += 1
+            def is_enabled(self):
+                return state["seconds_left"] <= 0 and state["scrolled_to_end"]
+
+            def evaluate(self, _script):
+                state["confirm_clicks"] += 1
                 state["visible"] = False
+
+        class Content:
+            def count(self):
+                return 1
+
+            @property
+            def first(self):
+                return self
+
+            def evaluate(self, _script):
+                state["scrolled_to_end"] = True
 
         class Modal:
             @property
@@ -53,7 +76,12 @@ class JuhuomaiXinquxianParserTests(SimpleTestCase):
                 return int(state["visible"])
 
             def locator(self, _selector):
-                return CloseButton()
+                if _selector == ".detail-content.common_scroll_y":
+                    return Content()
+                return MissingCloseButton()
+
+            def get_by_role(self, _role, name=None):
+                return ConfirmButton()
 
         class Page:
             keyboard = type("Keyboard", (), {"press": lambda *_args: None})()
@@ -61,13 +89,13 @@ class JuhuomaiXinquxianParserTests(SimpleTestCase):
             def locator(self, _selector):
                 return Modal()
 
-            def wait_for_timeout(self, _timeout):
-                pass
+            def wait_for_timeout(self, timeout):
+                state["seconds_left"] -= timeout / 1000
 
         parser._dismiss_station_message_modal(Page())
 
         self.assertFalse(state["visible"])
-        self.assertEqual(state["close_clicks"], 1)
+        self.assertEqual(state["confirm_clicks"], 1)
 
     def test_duplicate_exports_are_deduplicated_and_split_by_nonvideo(self):
         workbook = Workbook()

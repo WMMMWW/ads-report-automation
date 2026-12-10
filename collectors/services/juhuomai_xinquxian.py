@@ -477,7 +477,9 @@ def _new_export_item(
 def _dismiss_station_message_modal(page: Any) -> None:
     """Close the notification detail dialog that can cover download actions."""
     selector = ".station-message-detail-modal:visible"
-    for _ in range(2):
+    deadline = time.monotonic() + 30
+    confirm_clicked = False
+    while time.monotonic() < deadline:
         modal = page.locator(selector).first
         if not modal.count():
             return
@@ -486,13 +488,36 @@ def _dismiss_station_message_modal(page: Any) -> None:
         if close_button.count() and close_button.first.is_visible():
             close_button.first.click(timeout=3_000)
         else:
-            close_button = modal.get_by_role("button", name=re.compile(r"关闭|close|取消", re.I))
-            if close_button.count() and close_button.first.is_visible():
-                close_button.first.click(timeout=3_000)
+            # This notice only enables its acknowledgement after the merchant
+            # scrolls the full message body to the end.
+            content = modal.locator(".detail-content.common_scroll_y")
+            if content.count():
+                content.first.evaluate(
+                    "el => { el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event('scroll', {bubbles: true})); }"
+                )
+
+            confirm_button = modal.get_by_role(
+                "button",
+                name=re.compile(r"我已知悉|关闭|close|取消|确定", re.I),
+            )
+            if confirm_button.count() and confirm_button.first.is_visible():
+                if confirm_button.first.is_enabled() and not confirm_clicked:
+                    confirm_clicked = True
+                    try:
+                        # The Vue button may rerender immediately into a loading
+                        # state; dispatching its DOM click avoids Playwright's
+                        # stability wait racing that rerender.
+                        confirm_button.first.evaluate("el => el.click()")
+                    except Exception:
+                        if not page.locator(selector).count():
+                            return
+                else:
+                    # It is disabled until the full message body is read; after
+                    # acknowledgement, wait for the server-side close to finish.
+                    page.wait_for_timeout(300)
             else:
                 page.keyboard.press("Escape")
-
-        page.wait_for_timeout(300)
+                page.wait_for_timeout(300)
 
     if page.locator(selector).count():
         raise JuhuomaiOrderError(
